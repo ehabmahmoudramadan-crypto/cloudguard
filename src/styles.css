@@ -728,3 +728,67 @@ button, input, textarea, select { font: inherit; color: inherit; }
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ==========================================================================
+   Interaction pass: every control has hover, focus-visible and active states,
+   and state changes animate. Reduced motion collapses all of it.
+   ========================================================================== */
+
+.chip,
+.sev,
+select,
+input {
+  transition:
+    background-color var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.chip { cursor: pointer; }
+.chip:hover { border-color: var(--ink-3); color: var(--ink); }
+.chip:active { transform: translateY(1px); }
+.chip[aria-pressed='true'] { box-shadow: inset 0 -2px 0 var(--hazard); }
+
+select:hover,
+input:hover { border-color: var(--ink-3); }
+
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--hazard);
+  outline-offset: 1px;
+}
+
+.card { transition: border-color var(--dur-2) var(--ease); }
+.card:hover { border-color: #a9b1a7; }
+
+.score-figure { transition: background-color var(--dur-2) var(--ease); }
+.score-figure:hover { background: #1b2833; }
+
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn:hover:focus-visible { outline-color: var(--hazard); }
+
+@media (max-width: 820px) {
+  /* stacked hero: the hazard band becomes a top edge, not a full-height bar */
+  .score-hero::before {
+    width: auto;
+    height: 10px;
+    right: 0;
+    bottom: auto;
+    background: repeating-linear-gradient(90deg, var(--hazard) 0 10px, var(--ink) 10px 20px);
+  }
+  .score-panel { padding: 26px 20px 20px; }
+  .score-value { font-size: 92px; }
+  .page-title { font-size: 30px; }
+  .table th, .table td { padding: 9px 10px; }
+  .kv { grid-template-columns: 110px 1fr; }
+}
+
+@media (max-width: 560px) {
+  .score-figures { grid-template-columns: 1fr; }
+  .score-value { font-size: 76px; }
+  .grid-2 { gap: 12px; }
+  .card-body { padding: 14px; }
+  .table th:nth-child(3),
+  .table td:nth-child(3) { display: none; }
+}
