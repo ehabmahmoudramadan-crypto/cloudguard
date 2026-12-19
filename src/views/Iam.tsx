@@ -2,14 +2,35 @@ import { useMemo, useState } from 'react'
 import type { Account, PolicyDocument } from '../lib/types'
 import { analysePrincipal, evaluate } from '../lib/iam'
 
+// Managed policies are not in the fixture as documents, so their action sets are
+// spelled out here. Without this a user attached to AdministratorAccess would
+// look harmless, which is exactly the wrong answer for a permission report.
+const MANAGED_ACTION_SETS: Record<string, string[]> = {
+  AdministratorAccess: ['*'],
+  ReadOnlyAccess: ['*/Get*', '*/List*', '*/Describe*'],
+  PowerUserAccess: ['*'],
+  AmazonS3FullAccess: ['s3:*'],
+  AmazonS3ReadOnlyAccess: ['s3:Get*', 's3:List*'],
+  CloudWatchLogsReadOnlyAccess: ['logs:Describe*', 'logs:Get*'],
+}
+
+function managedDocuments(policies: string[]): PolicyDocument[] {
+  const actions = policies.flatMap((policy) => MANAGED_ACTION_SETS[policy] ?? [])
+  if (actions.length === 0) return []
+  return [{
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: [...new Set(actions)], Resource: '*' }],
+  }]
+}
+
 export default function IamView({ account }: { account: Account }) {
   const principals = useMemo(() => {
     const users = account.iam_users.map((user) => ({
       kind: 'user' as const,
       name: user.name,
       detail: `${user.policies.join(', ') || 'no attached policies'} · last used ${user.last_used_days}d ago`,
-      documents: [] as PolicyDocument[],
-      risk: analysePrincipal(user.name, 'user', []),
+      documents: managedDocuments(user.policies),
+      risk: analysePrincipal(user.name, 'user', managedDocuments(user.policies)),
       attached: user.policies,
       mfa: user.mfa,
       keyAge: user.key_age_days,
@@ -33,18 +54,6 @@ export default function IamView({ account }: { account: Account }) {
 
   const active = principals.find((principal) => principal.name === selected) ?? principals[0]
   const decision = active ? evaluate(active.documents, action, resource) : 'none'
-
-  const userPolicies = useMemo(() => {
-    const map: Record<string, string[]> = {
-      AdministratorAccess: ['*'],
-      ReadOnlyAccess: ['*/Get*', '*/List*', '*/Describe*'],
-      PowerUserAccess: ['*'],
-      AmazonS3FullAccess: ['s3:*'],
-      AmazonS3ReadOnlyAccess: ['s3:Get*', 's3:List*'],
-      CloudWatchLogsReadOnlyAccess: ['logs:Describe*', 'logs:Get*'],
-    }
-    return map
-  }, [])
 
   return (
     <main className="page enter" id="main">
@@ -142,9 +151,9 @@ export default function IamView({ account }: { account: Account }) {
                     <pre className="code">{JSON.stringify(active.documents, null, 1)}</pre>
                   ) : (
                     <p className="prose">
-                      {active.name} is attached to the AWS managed policy{' '}
-                      <b>{active.attached.join(', ') || 'none'}</b>. The document is not in the fixture, so the
-                      evaluation below uses the managed policy's action set.
+                      {active.name} is attached to the managed policy{' '}
+                      <b>{active.attached.join(', ') || 'none'}</b>. Its action set is spelled out in the page, so the
+                      evaluation below is the same one the findings use.
                     </p>
                   )}
                 </div>
@@ -202,9 +211,8 @@ export default function IamView({ account }: { account: Account }) {
       </div>
 
       <p className="tiny muted mt-24" style={{ margin: 0 }}>
-        Managed policy action sets used for the evaluation:{' '}
-        {Object.keys(userPolicies).join(', ')}. Conditions are skipped, so a conditional grant is reported as absent
-        rather than assumed.
+        Managed policy action sets used for the evaluation: {Object.keys(MANAGED_ACTION_SETS).join(', ')}. Conditions
+        are skipped, so a conditional grant is reported as absent rather than assumed.
       </p>
     </main>
   )
